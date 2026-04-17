@@ -2,9 +2,7 @@ import {useCallback, useEffect, useMemo, useState} from 'react'
 import {View} from 'react-native'
 import {useAnimatedRef} from 'react-native-reanimated'
 import {type ChatBskyConvoDefs} from '@atproto/api'
-import {msg} from '@lingui/core/macro'
-import {useLingui} from '@lingui/react'
-import {Trans} from '@lingui/react/macro'
+import {Trans, useLingui} from '@lingui/react/macro'
 import {useFocusEffect, useIsFocused} from '@react-navigation/native'
 import {type NativeStackScreenProps} from '@react-navigation/native-stack'
 
@@ -58,19 +56,19 @@ function keyExtractor(item: ListItem) {
 type Props = NativeStackScreenProps<MessagesTabNavigatorParams, 'Messages'>
 
 export function MessagesScreen(props: Props) {
-  const {_} = useLingui()
+  const {t: l} = useLingui()
   const aaCopy = useAgeAssuranceCopy()
   const aa = useAgeAssurance()
 
   return (
     <AgeRestrictedScreen
-      screenTitle={_(msg`Chats`)}
+      screenTitle={l`Chats`}
       infoText={aaCopy.chatsInfoText}
       rightHeaderSlot={
         aa.flags.chatDisabled ? null : (
           <Link
             to="/messages/settings"
-            label={_(msg`Chat settings`)}
+            label={l`Chat settings`}
             size="small"
             color="secondary">
             <ButtonText>
@@ -85,7 +83,7 @@ export function MessagesScreen(props: Props) {
 }
 
 export function MessagesScreenInner({navigation, route}: Props) {
-  const {_} = useLingui()
+  const {t: l} = useLingui()
   const t = useTheme()
   const newChatControl = useDialogControl()
   const scrollElRef: ListRef = useAnimatedRef()
@@ -261,12 +259,11 @@ export function MessagesScreenInner({navigation, route}: Props) {
                         t.atoms.text_contrast_medium,
                         {maxWidth: 360},
                       ]}>
-                      {cleanError(error) ||
-                        _(msg`Failed to load conversations`)}
+                      {cleanError(error) || l`Failed to load conversations`}
                     </Text>
 
                     <Button
-                      label={_(msg`Reload conversations`)}
+                      label={l`Reload conversations`}
                       size="small"
                       color="secondary_inverted"
                       variant="solid"
@@ -302,7 +299,6 @@ export function MessagesScreenInner({navigation, route}: Props) {
             </>
           )}
         </Layout.Center>
-
         {!isLoading && !isError && (
           <NewChat onNewChat={onNewChat} control={newChatControl} />
         )}
@@ -354,7 +350,7 @@ function Header({
   requestsCount: number
   hasMoreRequests: boolean
 }) {
-  const {_} = useLingui()
+  const {t: l} = useLingui()
   const {gtMobile} = useBreakpoints()
   const requireEmailVerification = useRequireEmailVerification()
 
@@ -376,7 +372,7 @@ function Header({
   const settingsLink = (
     <Link
       to="/messages/settings"
-      label={_(msg`Chat settings`)}
+      label={l`Chat settings`}
       size="small"
       variant="ghost"
       color="secondary"
@@ -400,7 +396,7 @@ function Header({
             {requestsLink}
             {settingsLink}
             <Button
-              label={_(msg`New chat`)}
+              label={l`New chat`}
               color="primary"
               size="small"
               variant="solid"
