@@ -36,7 +36,6 @@ import {
   convertBskyAppUrlIfNeeded,
   isBskyPostUrl,
 } from '#/lib/strings/url-helpers'
-import {logger} from '#/logger'
 import {
   type ActiveConvoStates,
   isConvoActive,
@@ -47,6 +46,7 @@ import {
   type ConvoState,
   ConvoStatus,
 } from '#/state/messages/convo/types'
+import {logger} from '#/state/messages/logger'
 import {useGetPost} from '#/state/queries/post'
 import {useAgent} from '#/state/session'
 import {List, type ListMethods} from '#/view/com/util/List'
@@ -59,6 +59,7 @@ import {DateDividerToggleProvider} from '#/components/dms/DateDividerToggle'
 import {MessageItem} from '#/components/dms/MessageItem'
 import {NewMessagesPill} from '#/components/dms/NewMessagesPill'
 import {SystemMessageItem} from '#/components/dms/SystemMessageItem'
+import {type ConvoWithDetails} from '#/components/dms/util'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
@@ -91,20 +92,25 @@ function onScrollToIndexFailed() {
 }
 
 export function MessagesList({
+  convo,
   hasScrolled,
   setHasScrolled,
   footer,
   hasAcceptOverride,
   transparentHeaderHeight,
+  hideMessages,
 }: {
+  convo: ConvoWithDetails
   hasScrolled: boolean
   setHasScrolled: React.Dispatch<React.SetStateAction<boolean>>
   footer?: React.ReactNode
   hasAcceptOverride?: boolean
   transparentHeaderHeight?: number
+  hideMessages?: boolean
 }) {
   const ax = useAnalytics()
   const convoState = useConvoActive()
+  const isGroupChat = convo.kind === 'group'
   const agent = useAgent()
   const getPost = useGetPost()
   const {embedUri, setEmbed} = useMessageEmbed()
@@ -192,10 +198,16 @@ export function MessagesList({
       if (!hasInitiallyScrolled.current && convoState.items.length > 0) {
         hasInitiallyScrolled.current = true
         flatListRef.current?.scrollToOffset({offset: height, animated: false})
+        logger.debug('onContentSizeChange: initial scroll', {
+          height,
+          itemCount: convoState.items.length,
+          isFetchingHistory: convoState.isFetchingHistory,
+        })
         // If history is already done loading, mark ready after a frame for the scroll to settle.
         // Otherwise, the footer sentinel's onLayout will handle it when history finishes.
         if (!convoState.isFetchingHistory) {
           requestAnimationFrame(() => {
+            logger.debug('setHasScrolled(true) via onContentSizeChange')
             setHasScrolled(true)
           })
         }
@@ -350,6 +362,7 @@ export function MessagesList({
       rt = stripInvalidMentions(rt)
 
       if (!hasScrolled) {
+        logger.debug('setHasScrolled(true) via onSendMessage')
         setHasScrolled(true)
       }
 
@@ -374,7 +387,8 @@ export function MessagesList({
       return (
         <MessageItem
           item={item}
-          isGroupChat={convoState.convo.kind === 'group'}
+          convoId={convo.view.id}
+          isGroupChat={isGroupChat}
         />
       )
     } else if (item.type === 'deleted-message') {
@@ -391,12 +405,18 @@ export function MessagesList({
   // Footer sentinel: when history is still loading during the initial scroll, the footer's onLayout fires each time
   // new items are prepended (shifting its position). Once history finishes, this triggers setHasScrolled.
   const onFooterLayout = useCallback(() => {
+    logger.debug('onFooterLayout', {
+      hasInitiallyScrolled: hasInitiallyScrolled.current,
+      hasScrolled,
+      isFetchingHistory: convoState.isFetchingHistory,
+    })
     if (
       hasInitiallyScrolled.current &&
       !hasScrolled &&
       !convoState.isFetchingHistory
     ) {
       requestAnimationFrame(() => {
+        logger.debug('setHasScrolled(true) via onFooterLayout')
         setHasScrolled(true)
       })
     }
@@ -443,22 +463,24 @@ export function MessagesList({
             ListHeaderComponent={
               <>
                 <MaybeLoader isLoading={convoState.isFetchingHistory} />
-                {convoState.convo?.kind === 'group' &&
-                convoState.hasAllHistory ? (
-                  <MessagesListInfoPanel convo={convoState.convo} />
+                {convo.kind === 'group' && convoState.hasAllHistory ? (
+                  <MessagesListInfoPanel convo={convo} />
                 ) : null}
               </>
             }
             // native only (prop is not supported on web)
             renderScrollComponent={renderScrollComponent}
-            contentContainerStyle={{
-              paddingBottom: platform({
-                // ios is slightly larger as the input has no top padding
-                ios: tokens.space.lg,
-                android: tokens.space.md,
-                web: 0, // web uses ListFooterComponent instead for scroll reasons
-              }),
-            }}
+            contentContainerStyle={[
+              hideMessages && {opacity: 0},
+              {
+                paddingBottom: platform({
+                  // ios is slightly larger as the input has no top padding
+                  ios: tokens.space.lg,
+                  android: tokens.space.md,
+                  web: 0, // web uses ListFooterComponent instead for scroll reasons
+                }),
+              },
+            ]}
             ListFooterComponent={
               <View
                 style={web({height: tokens.space.md + inputHeightJS})}
@@ -488,6 +510,7 @@ export function MessagesList({
           {footer ?? (
             <ConversationFooter
               convoState={convoState}
+              convo={convo}
               hasAcceptOverride={hasAcceptOverride}>
               {ax.features.enabled(ax.features.DmsNewMessageComposerEnable) ? (
                 <MessageComposer
@@ -563,6 +586,7 @@ type FooterState = 'loading' | 'new-chat' | 'request' | 'standard'
 
 function getFooterState(
   convoState: ActiveConvoStates,
+  convo: ConvoWithDetails,
   hasAcceptOverride?: boolean,
 ): FooterState {
   if (convoState.items.length === 0) {
@@ -573,7 +597,7 @@ function getFooterState(
     }
   }
 
-  if (convoState.convo.view.status === 'request' && !hasAcceptOverride) {
+  if (convo.view.status === 'request' && !hasAcceptOverride) {
     return 'request'
   }
 
@@ -582,10 +606,12 @@ function getFooterState(
 
 function ConversationFooter({
   convoState,
+  convo,
   hasAcceptOverride,
   children,
 }: {
   convoState: ConvoState
+  convo: ConvoWithDetails
   hasAcceptOverride?: boolean
   children?: React.ReactNode // message input
 }) {
@@ -593,11 +619,11 @@ function ConversationFooter({
     return null
   }
 
-  const footerState = getFooterState(convoState, hasAcceptOverride)
+  const footerState = getFooterState(convoState, convo, hasAcceptOverride)
 
   switch (footerState) {
     case 'loading':
-      return null
+      return children
     case 'new-chat':
       return (
         <>
@@ -606,7 +632,7 @@ function ConversationFooter({
         </>
       )
     case 'request':
-      return <ChatStatusInfo convoState={convoState} />
+      return <ChatStatusInfo convo={convo} />
     case 'standard':
       return children
   }

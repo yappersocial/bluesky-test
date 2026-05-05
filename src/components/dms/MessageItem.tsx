@@ -90,9 +90,11 @@ function isWithinClusterBoundary({
 
 let MessageItem = ({
   item,
+  convoId,
   isGroupChat = false,
 }: {
   item: ConvoItem & {type: 'message' | 'pending-message'}
+  convoId: string
   isGroupChat?: boolean
 }): React.ReactNode => {
   const t = useTheme()
@@ -430,10 +432,9 @@ let MessageItem = ({
                   t.atoms.text_contrast_medium,
                   a.pt_xs,
                   a.pb_2xs,
-                  {
-                    paddingLeft: DISPLAY_NAME_INSET,
-                  },
-                ]}>
+                  {paddingLeft: DISPLAY_NAME_INSET},
+                ]}
+                emoji>
                 {displayName}
               </Text>
             ) : null}
@@ -441,6 +442,7 @@ let MessageItem = ({
               hasReactions={hasReactions}
               isFromSelf={isFromSelf}
               message={message}
+              convoId={convoId}
               senderProfile={profile}
               onTap={() => {
                 if (reactionTapRef.current) return
