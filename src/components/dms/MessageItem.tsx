@@ -45,13 +45,15 @@ import {Text} from '#/components/Typography'
 import {DateDivider} from './DateDivider'
 import {MessageItemEmbed} from './MessageItemEmbed'
 import {ReactionsDialog} from './ReactionsDialog'
-import {CLUSTERED_MESSAGE_THRESHOLD_MS, MESSAGE_GAP_THRESHOLD_MS} from './util'
-
-const AVATAR_SIZE = 28
-const CLUSTERED_MESSAGE_GAP = 2
-const BORDER_RADIUS = 18
-const SQUARED_BORDER_RADIUS = 4
-const DISPLAY_NAME_INSET = 22
+import {
+  AVATAR_SIZE,
+  BUBBLE_GAP,
+  BUBBLE_RADIUS,
+  BUBBLE_RADIUS_SHARP,
+  CLUSTERED_MESSAGE_THRESHOLD_MS,
+  DISPLAY_NAME_INSET,
+  MESSAGE_GAP_THRESHOLD_MS,
+} from './util'
 
 function isWithinClusterBoundary({
   isPending,
@@ -182,10 +184,10 @@ let MessageItem = ({
     AppBskyEmbedRecord.isView(message.embed) && rt.text.length > 0
 
   const targetBottomRadius = squaredBottomCorner
-    ? SQUARED_BORDER_RADIUS
-    : BORDER_RADIUS
+    ? BUBBLE_RADIUS_SHARP
+    : BUBBLE_RADIUS
   const targetTopRadius =
-    squaredTopCorner || hasEmbedAndText ? SQUARED_BORDER_RADIUS : BORDER_RADIUS
+    squaredTopCorner || hasEmbedAndText ? BUBBLE_RADIUS_SHARP : BUBBLE_RADIUS
 
   const bottomRadiusSV = useSharedValue(targetBottomRadius)
   const topRadiusSV = useSharedValue(targetTopRadius)
@@ -450,13 +452,11 @@ let MessageItem = ({
                     ...(isOnlyEmoji(message.text)
                       ? []
                       : [
-                          a.rounded_xl,
                           a.py_sm,
                           a.px_md,
                           {
-                            marginTop: isFirstInCluster
-                              ? 0
-                              : CLUSTERED_MESSAGE_GAP,
+                            borderRadius: BUBBLE_RADIUS,
+                            marginTop: isFirstInCluster ? 0 : BUBBLE_GAP,
                             backgroundColor: isFromSelf
                               ? isPending
                                 ? pendingColor
