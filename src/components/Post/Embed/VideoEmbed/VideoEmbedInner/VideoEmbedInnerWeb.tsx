@@ -7,6 +7,7 @@ import type * as HlsTypes from 'hls.js'
 
 import {useNonReactiveCallback} from '#/lib/hooks/useNonReactiveCallback'
 import {atoms as a} from '#/alf'
+import {useAnalytics} from '#/analytics'
 import * as BandwidthEstimate from './bandwidth-estimate'
 import {Controls} from './web-controls/VideoControls'
 
@@ -132,6 +133,7 @@ function useHLS({
   videoRef: React.RefObject<HTMLVideoElement | null>
   setHlsLoading: (v: boolean) => void
 }) {
+  const ax = useAnalytics()
   const [Hls, setHls] = useState<typeof HlsTypes.default | undefined>(
     () => promiseForHls.value,
   )
@@ -273,6 +275,19 @@ function useHLS({
     })
 
     hls.on(Hls.Events.ERROR, (_event, data) => {
+      if (
+        data.details === Hls.ErrorDetails.FRAG_LOAD_ERROR &&
+        data.frag?.type === 'subtitle'
+      ) {
+        // disable the subtitle track on first failure so hls.js doesn't retry
+        // and escalate this into a fatal error
+        hls.subtitleTrack = -1
+        setHasSubtitleTrack(false)
+        ax.logger.error('video: failed to load subtitle fragment', {
+          safeMessage: data.error,
+        })
+        return
+      }
       if (data.fatal) {
         if (
           data.details === 'manifestLoadError' &&
@@ -283,7 +298,7 @@ function useHLS({
           setError(data.error)
         }
       } else {
-        console.error(data.error)
+        ax.logger.error('video: error', {safeMessage: data.error})
       }
     })
 
@@ -294,7 +309,15 @@ function useHLS({
       hls.detachMedia()
       hls.destroy()
     }
-  }, [playlist, setError, setHasSubtitleTrack, videoRef, handleFragChange, Hls])
+  }, [
+    ax,
+    playlist,
+    setError,
+    setHasSubtitleTrack,
+    videoRef,
+    handleFragChange,
+    Hls,
+  ])
 
   const flushOnLoop = useNonReactiveCallback(() => {
     if (!Hls) return
