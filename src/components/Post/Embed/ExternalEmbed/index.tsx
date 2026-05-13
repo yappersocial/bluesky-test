@@ -2,8 +2,7 @@ import {useCallback, useMemo} from 'react'
 import {type StyleProp, View, type ViewStyle} from 'react-native'
 import {Image} from 'expo-image'
 import {type AppBskyEmbedExternal} from '@atproto/api'
-import {msg} from '@lingui/core/macro'
-import {useLingui} from '@lingui/react'
+import {useLingui} from '@lingui/react/macro'
 
 import {parseAltFromGIFDescription} from '#/lib/gif-alt-text'
 import {useHaptics} from '#/lib/haptics'
@@ -32,7 +31,7 @@ export const ExternalEmbed = ({
   style?: StyleProp<ViewStyle>
   hideAlt?: boolean
 }) => {
-  const {_} = useLingui()
+  const {t: l} = useLingui()
   const t = useTheme()
   const playHaptic = useHaptics()
   const externalEmbedPrefs = useExternalEmbedsPrefs()
@@ -55,7 +54,7 @@ export const ExternalEmbed = ({
   const onShareExternal = useCallback(() => {
     if (link.uri && IS_NATIVE) {
       playHaptic('Heavy')
-      shareUrl(link.uri)
+      void shareUrl(link.uri)
     }
   }, [link.uri, playHaptic])
 
@@ -79,7 +78,7 @@ export const ExternalEmbed = ({
 
   return (
     <Link
-      label={link.title || _(msg`Open link to ${niceUrl}`)}
+      label={link.title || l`Open link to ${niceUrl}`}
       to={link.uri}
       shouldProxy={true}
       onPress={onPress}
@@ -89,7 +88,7 @@ export const ExternalEmbed = ({
           style={[
             a.transition_color,
             a.flex_col,
-            a.rounded_md,
+            a.rounded_lg,
             a.overflow_hidden,
             a.w_full,
             a.border,

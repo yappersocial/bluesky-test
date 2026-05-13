@@ -22,7 +22,7 @@ import {
   type ViewStyle,
 } from 'react-native'
 // @ts-expect-error no type definition
-import ProgressCircle from 'react-native-progress/Circle'
+import {ProgressCircle} from 'react-native-progress/Circle'
 import Animated, {
   type AnimatedRef,
   Easing,
@@ -50,8 +50,8 @@ import {
   AppBskyDraftCreateDraft,
   AppBskyUnspeccedDefs,
   type AppBskyUnspeccedGetPostThreadV2,
+  type AtpAgent,
   AtUri,
-  type BskyAgent,
   type RichText,
 } from '@atproto/api'
 import {plural} from '@lingui/core/macro'
@@ -556,7 +556,7 @@ export const ComposePost = ({
       // This is async but we don't await - videos process in the background
       for (const [postIndex, videoInfo] of restoredVideos) {
         const postId = posts[postIndex].id
-        restoreVideo(postId, videoInfo)
+        void restoreVideo(postId, videoInfo)
       }
     },
     [composerDispatch, restoreVideo, ax],
@@ -810,7 +810,7 @@ export const ComposePost = ({
           )),
     )
 
-  const getFilteredThread = (): {
+  const getFilteredThread = useCallback((): {
     type: 'none' | 'trailing-only' | 'non-trailing'
     filteredThread: ThreadDraft
   } => {
@@ -838,7 +838,7 @@ export const ComposePost = ({
       type: hasNonTrailingEmpty ? 'non-trailing' : 'trailing-only',
       filteredThread,
     }
-  }
+  }, [thread])
 
   const onPressPublish = useCallback(async () => {
     if (isPublishing) {
@@ -934,12 +934,14 @@ export const ComposePost = ({
             posts,
           }
         }
-      } catch (waitErr: any) {
+      } catch (err) {
+        const waitErr = err as Error
         logger.info(`composer: waiting for app view failed`, {
           safeMessage: waitErr,
         })
       }
-    } catch (e: any) {
+    } catch (error) {
+      const e = error as Error
       logger.error(e, {
         message: `Composer: create post failed`,
         hasImages: filteredThread.posts.some(
@@ -1008,7 +1010,7 @@ export const ComposePost = ({
     setLangPrefs.savePostLanguageToHistory()
     if (initQuote) {
       // We want to wait for the quote count to update before we call `onPost`, which will refetch data
-      whenAppViewReady(agent, initQuote.uri, res => {
+      void whenAppViewReady(agent, initQuote.uri, res => {
         const anchor = res.data.thread.at(0)
         if (
           AppBskyUnspeccedDefs.isThreadItemPost(anchor?.value) &&
@@ -1053,27 +1055,27 @@ export const ComposePost = ({
       )
     }, 500)
   }, [
-    l,
-    ax,
-    agent,
-    thread,
-    canPost,
     isPublishing,
-    currentLanguages,
-    onClose,
-    onPost,
-    onPostSuccess,
-    initQuote,
+    canPost,
+    getFilteredThread,
     replyTo,
-    setLangPrefs,
-    queryClient,
-    navigation,
     composerState.draftId,
     composerState.originalLocalRefs,
     composerState.isDirty,
-    cleanupPublishedDraft,
-    loadedDraftCreatedAt,
+    setLangPrefs,
+    initQuote,
+    onClose,
     emptyPostsPromptControl,
+    agent,
+    queryClient,
+    currentLanguages,
+    ax,
+    l,
+    loadedDraftCreatedAt,
+    cleanupPublishedDraft,
+    onPost,
+    onPostSuccess,
+    navigation,
   ])
 
   const handleConfirmSkipEmpty = () => {
@@ -1212,8 +1214,8 @@ export const ComposePost = ({
             publishingStage={publishingStage}
             topBarAnimatedStyle={topBarAnimatedStyle}
             onCancel={onPressCancel}
-            onPublish={onPressPublish}
-            onSelectDraft={handleSelectDraft}
+            onPublish={() => void onPressPublish()}
+            onSelectDraft={draftSummary => void handleSelectDraft(draftSummary)}
             onSaveDraft={saveCurrentDraft}
             onDiscard={handleClearComposer}
             isEmpty={isComposerEmpty}
@@ -1321,7 +1323,7 @@ export const ComposePost = ({
               {allPostsWithinLimit && (
                 <Prompt.Action
                   cta={composerState.draftId ? l`Save changes` : l`Save draft`}
-                  onPress={handleSaveDraft}
+                  onPress={() => void handleSaveDraft()}
                   color="primary"
                 />
               )}
@@ -1485,7 +1487,7 @@ let ComposerPost = memo(function ComposerPost({
               postId: post.id,
             })
           }}
-          onPhotoPasted={onPhotoPasted}
+          onPhotoPasted={uri => void onPhotoPasted(uri)}
           onNewLink={onNewLink}
           onError={onError}
           onPressPublish={onPublish}
@@ -1977,7 +1979,8 @@ function ComposerFooter({
               })
               selectedImages.push(composerImage)
             }),
-          ).catch(e => {
+          ).catch(err => {
+            const e = err as Error
             logger.error(`createComposerImage failed`, {
               safeMessage: e.message,
             })
@@ -2233,7 +2236,7 @@ function useKeyboardVerticalOffset() {
 }
 
 async function whenAppViewReady(
-  agent: BskyAgent,
+  agent: AtpAgent,
   uri: string,
   fn: (res: AppBskyUnspeccedGetPostThreadV2.Response) => boolean,
 ) {

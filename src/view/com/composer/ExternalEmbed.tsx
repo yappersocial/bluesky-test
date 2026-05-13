@@ -7,6 +7,7 @@ import {
   useResolveLinkQuery,
 } from '#/state/queries/resolve-link'
 import {ExternalEmbedRemoveBtn} from '#/view/com/composer/ExternalEmbedRemoveBtn'
+import {ChatInviteEmbed} from '#/screens/Messages/components/ChatInviteEmbed'
 import {atoms as a, useTheme} from '#/alf'
 import {Loader} from '#/components/Loader'
 import {ExternalEmbed} from '#/components/Post/Embed/ExternalEmbed'
@@ -97,6 +98,8 @@ export const ExternalEmbedLink = ({
             hideAlt
           />
         )
+      } else if (data.type === 'chat-invite') {
+        return <ChatInviteEmbed group={data.view} />
       } else if (data.kind === 'feed') {
         return (
           <ModeratedFeedEmbed

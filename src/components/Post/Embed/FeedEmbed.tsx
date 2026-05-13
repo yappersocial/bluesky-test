@@ -17,7 +17,7 @@ export function FeedEmbed({
   return (
     <FeedCard.Link
       view={embed.view}
-      style={[a.border, t.atoms.border_contrast_low, a.p_sm, a.rounded_md]}>
+      style={[a.border, t.atoms.border_contrast_high, a.p_sm, a.rounded_lg]}>
       <FeedCard.Outer>
         <FeedCard.Header>
           <FeedCard.Avatar src={embed.view.avatar} size={48} />
